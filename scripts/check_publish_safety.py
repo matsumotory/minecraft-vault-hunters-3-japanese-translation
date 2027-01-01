@@ -89,10 +89,25 @@ def scan_history(patterns: list) -> tuple:
     """全ブランチの全コミット (メッセージと差分) を検査する。public切替の前に使う。
 
     マージコミットの差分は、`git log -p`の既定では出ない。--diff-merges=remerge (git 2.35以降) で、
-    衝突を解くときに書いた行も読む。コミットの区切りには、メッセージに入らないNULを使う。
+    衝突を解くときに書いた行も読む。remergeは、親が3つ以上のマージの差分を出さないので、その分は、
+    --diff-merges=separateで、それぞれの親との差分を読む。
+    """
+    return tuple(
+        a + b
+        for a, b in zip(
+            scan_log(patterns, "--max-parents=2", "--diff-merges=remerge"),
+            scan_log(patterns, "--min-parents=3", "--diff-merges=separate"),
+        )
+    )
+
+
+def scan_log(patterns: list, *options: str) -> tuple:
+    """git logの出力を検査する。コミットの区切りには、メッセージに入らないNULを使う。
+
+    --diff-merges=separateは、同じコミットを親の数だけ出す。
     """
     out = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "log", "--all", "-p", "--diff-merges=remerge", "--format=%x00%H%x00%B%x00"],
+        ["git", "-C", str(REPO_ROOT), "log", "--all", "-p", *options, "--format=%x00%H%x00%B%x00"],
         capture_output=True,
         text=True,
         encoding="utf-8",

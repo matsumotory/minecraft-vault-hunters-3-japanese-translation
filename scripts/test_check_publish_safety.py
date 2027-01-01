@@ -90,6 +90,28 @@ class HistoryCheck(unittest.TestCase):
     def test_line_written_while_resolving_a_merge(self):
         self.assertFound(self.conflict("topicを取り込む", HOME_PATH + "\n"))
 
+    def octopus(self, message, **extra):
+        """2つのブランチを1回で取り込む、親が3つのマージコミットを作る。"""
+        for name in ("one", "two"):
+            self.git("checkout", "-q", "-b", name, "main")
+            self.commit(f"{name}の変更", **{name: f"{name}\n"})
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-commit", "one", "two")
+        sha = self.commit(message, **extra)
+        self.assertEqual(len(self.git("log", "-1", "--format=%P").split()), 3)
+        return sha
+
+    def test_clean_merge_of_two_branches_at_once_passes(self):
+        self.octopus("2つのブランチを取り込む")
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+
+    def test_line_written_while_merging_two_branches_at_once(self):
+        self.assertFound(self.octopus("2つのブランチを取り込む", note=HOME_PATH + "\n"))
+
+    def test_body_of_a_merge_of_two_branches_at_once(self):
+        self.assertFound(self.octopus(f"2つのブランチを取り込む\n\n{HOME_PATH}で確かめた"))
+
     def test_git_failure_is_not_a_pass(self):
         (self.repo / ".git" / "HEAD").unlink()
         code, out = self.check()
