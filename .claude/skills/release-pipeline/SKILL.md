@@ -31,9 +31,10 @@ description: 新しいバージョンを配布するときの一連の手順。�
 
 ## 3. コミットとタグ
 
-- 公開基準の検査と`&&`直結でコミットし (CLAUDE.md第4節)、mainへff-mergeしてpushする
+- 公開基準の検査と`&&`直結でコミットし (CLAUDE.md第4節)、ブランチをpushしてPRを作り、途中のコミットを残すマージコミットでmainへマージする。ghが無い環境では、第4節のトークンで、`POST /repos/<owner>/<repo>/pulls`でPRを作り、`PUT /repos/<owner>/<repo>/pulls/<番号>/merge`に`"merge_method": "merge"`を渡す
+- タグはマージコミットに打つ。打つ前に、`git diff --stat <実機検証したコミット> <マージコミット>`の出力が空であることを確かめる。空でなければ、検証していない変更がmainに入っているので、マージコミットからビルドし直し、実機検証をやり直す
 - リリースへ添付するjarは、実機検証に使ったその実物を使う (mainの`build/libs/`へ置く)
-- タグを打ってpushする: `git tag <バージョン> <コミット> && git push origin <バージョン>`
+- タグを打ってpushする: `git tag <バージョン> <マージコミット> && git push origin <バージョン>`
 
 ## 4. GitHub Release (API)
 
