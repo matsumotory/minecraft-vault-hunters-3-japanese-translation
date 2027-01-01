@@ -86,28 +86,47 @@ def scan_files(patterns: list) -> tuple:
 
 
 def scan_history(patterns: list) -> tuple:
-    """全ブランチの全コミット (メッセージと差分) を検査する。public切替の前に使う。"""
+    """全ブランチの全コミット (メッセージと差分) を検査する。public切替の前に使う。
+
+    マージコミットの差分は、`git log -p`の既定では出ない。--diff-merges=remerge (git 2.35以降) で、
+    衝突を解くときに書いた行も読む。remergeは、親が3つ以上のマージの差分を出さないので、その分は、
+    --diff-merges=separateで、それぞれの親との差分を読む。
+    """
+    return tuple(
+        a + b
+        for a, b in zip(
+            scan_log(patterns, "--max-parents=2", "--diff-merges=remerge"),
+            scan_log(patterns, "--min-parents=3", "--diff-merges=separate"),
+        )
+    )
+
+
+def scan_log(patterns: list, *options: str) -> tuple:
+    """git logの出力を検査する。コミットの区切りには、メッセージに入らないNULを使う。
+
+    --diff-merges=separateは、同じコミットを親の数だけ出す。
+    """
     out = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "log", "--all", "-p", "--format=commit %H %s"],
+        ["git", "-C", str(REPO_ROOT), "log", "--all", "-p", *options, "--format=%x00%H%x00%B%x00"],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        check=True,
     )
+    if out.returncode != 0:
+        sys.exit(f"公開基準の検査失敗: gitの履歴を読めない\n{out.stderr.strip()}")
     hits = []
-    current = "?"
-    lines = out.stdout.splitlines()
-    for line in lines:
-        if line.startswith("commit "):
-            current = line.split()[1][:12]
-            continue
-        for pat in patterns:
-            m = pat.search(line)
-            if m:
-                hits.append(f"history {current}: {m.group(0)}")
-                break
-    return hits, len(lines)
+    scanned = 0
+    fields = out.stdout.split("\0")[1:]
+    for commit, message, diff in zip(*[iter(fields)] * 3, strict=True):
+        for line in message.splitlines() + diff.splitlines():
+            scanned += 1
+            for pat in patterns:
+                m = pat.search(line)
+                if m:
+                    hits.append(f"history {commit[:12]}: {m.group(0)}")
+                    break
+    return hits, scanned
 
 
 def main() -> int:
