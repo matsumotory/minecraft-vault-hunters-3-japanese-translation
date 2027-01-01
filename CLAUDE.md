@@ -1,5 +1,7 @@
 # CLAUDE.md vault-hunters-3-japanese-translation
 
+@AGENTS.md
+
 このリポジトリはpublic前提。規律は本ファイルに自己完結で持ち、外部の非公開リポジトリの参照で済ませない。新しいセッションは本ファイル全文とHANDOFF.mdを読んでから着手する。
 
 ## 1. このリポジトリは何か
